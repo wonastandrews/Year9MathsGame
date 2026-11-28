@@ -32,7 +32,10 @@ button:hover:not(:disabled){filter:brightness(1.15)}button:disabled{opacity:.4;c
 .team.sel{border-color:#21a875;background:#173d33}.team .s{font-size:24px;font-weight:900;font-variant-numeric:tabular-nums}
 .team .nm{font-weight:700;font-size:17px}
 .hint{color:#a7b9d4;font-size:14px;line-height:1.6}
-.setup{max-width:720px;margin:40px auto;text-align:center}
+.rules{text-align:left;font-size:clamp(20px,1.9vw,26px);line-height:1.55;margin:10px auto 18px;max-width:900px;padding-left:1.3em}.rules li{margin-bottom:10px}.rules b{color:#f2b84b}
+.pts{display:flex;gap:14px;justify-content:center;flex-wrap:wrap;margin:6px 0 20px}.pts span{background:#1c2e4b;border:1px solid #304363;border-radius:10px;padding:12px 18px;font-size:clamp(18px,1.6vw,22px)}.pts b{color:#21a875}
+.boards{display:none;text-align:center;font-size:clamp(30px,3.2vw,46px);font-weight:900;color:#ff6b81;margin:-4px 0 10px;letter-spacing:.04em}.boards.show{display:block;animation:pulse 1s ease-in-out 3}@keyframes pulse{50%{transform:scale(1.08)}}
+.setup{max-width:1000px;margin:40px auto;text-align:center}
 .setup input[type=number]{font-size:28px;width:110px;text-align:center;border-radius:9px;border:1px solid #304363;background:#0f1a2d;color:#fff;padding:8px}
 .hide{display:none!important}
 .fr{display:inline-flex;flex-direction:column;vertical-align:middle;text-align:center;margin:0 3px;font-size:.85em}.fr>span:first-child{border-bottom:2px solid currentColor;padding:0 4px}.fr>span:last-child{padding:0 4px}
@@ -44,7 +47,7 @@ button:hover:not(:disabled){filter:brightness(1.15)}button:disabled{opacity:.4;c
 </head>
 <body>
 <header>
-  <div><h1>CAS Quick-Fire Trivia</h1><p class="sub">Grab a TI-Nspire CAS (handheld, software or app). One answer per table.</p></div>
+  <div><h1>CAS Quick-Fire Trivia</h1><p class="sub">TI-Nspire CAS + a mini whiteboard per table. Write your CAS input and your answer. Boards up when time is up!</p></div>
   <div class="row"><button class="secondary" id="btnUndo" disabled>Undo last award</button><button class="danger" id="btnEnd">End game</button></div>
 </header>
 
@@ -52,7 +55,13 @@ button:hover:not(:disabled){filter:brightness(1.15)}button:disabled{opacity:.4;c
   <div id="setup" class="setup panel">
     <h2 style="margin-top:0">How many tables are playing?</h2>
     <p><input type="number" id="nTeams" min="2" max="12" value="6"></p>
-    <p class="hint">Each question has a countdown. When time is up, show the answer, tap every table that got it right, then press Award.<br>Correct answer = 10 points. First table to show a correct screen can get a 5 point bonus.</p>
+    <ol class="rules">
+      <li>Each table gets a <b>mini whiteboard</b> and a TI-Nspire CAS.</li>
+      <li>When the countdown starts, work it out together. Write <b>your TI-CAS input</b> and <b>your answer</b> on the board.</li>
+      <li>When time is up: <b>boards up!</b> Every table holds up its board at the same time.</li>
+      <li>Check the boards against the answer. Tap every table that got it right, then press Award.</li>
+    </ol>
+    <div class="pts"><span><b>10 points</b> for a correct answer</span><span><b>+5 bonus</b> for a correct TI-CAS input written on the board</span></div>
     <p><label class="hint">Seconds per question <input type="number" id="secs" min="15" max="180" value="60" style="font-size:18px;width:80px"></label></p>
     <button class="primary" id="btnStart">Start</button>
   </div>
@@ -63,6 +72,7 @@ button:hover:not(:disabled){filter:brightness(1.15)}button:disabled{opacity:.4;c
       <div class="qtext" id="qtext"></div>
       <div class="timer" id="timer">60</div>
       <div class="bar"><div id="barFill" style="width:100%"></div></div>
+      <div class="boards" id="boards">Time is up: boards up!</div>
       <div class="row">
         <button class="primary" id="btnGo">Start timer</button>
         <button class="secondary" id="btnPause">Pause</button>
@@ -75,11 +85,11 @@ button:hover:not(:disabled){filter:brightness(1.15)}button:disabled{opacity:.4;c
     </div>
     <div class="panel">
       <div class="label">Tables (double-click to rename)</div>
-      <p class="hint" style="margin:6px 0 10px">Tap a table to mark it correct.</p>
+      <p class="hint" style="margin:6px 0 10px;font-size:16px">Check the boards. Tap each table with a correct answer, then Award +10. Tap again for a correct CAS input, then +5 bonus.</p>
       <div id="teams"></div>
       <div class="row" style="margin-top:10px">
         <button class="primary" id="btnAward" style="font-size:16px;padding:11px 18px">Award +10</button>
-        <button class="warn" id="btnBonus">+5 bonus</button>
+        <button class="warn" id="btnBonus">+5 CAS input bonus</button>
       </div>
     </div>
   </div>
@@ -164,7 +174,7 @@ function setTimer(){
 }
 function stop(){ clearInterval(tick); tick=null; }
 function show(i){
-  stop(); cur=i; left=secs; setTimer();
+  stop(); cur=i; left=secs; setTimer(); $('boards').classList.remove('show');
   $('qnum').textContent=`Question ${i+1} of ${QS.length}`;
   const q=$('qtext'); q.innerHTML=QS[i].q; tex(q);
   const r=$('reveal'); r.className='reveal';
@@ -178,7 +188,8 @@ $('btnStart').onclick=()=>{
   $('setup').classList.add('hide'); $('game').classList.remove('hide'); show(0);
 };
 $('btnGo').onclick=()=>{ if(tick) return; if(left===0) left=secs;
-  tick=setInterval(()=>{ left--; setTimer(); if(left<=0){ stop(); } },1000); };
+  $('boards').classList.remove('show');
+  tick=setInterval(()=>{ left--; setTimer(); if(left<=0){ stop(); $('boards').classList.add('show'); } },1000); };
 $('btnPause').onclick=stop;
 $('btnShow').onclick=()=>{ stop(); $('reveal').classList.add('show'); done.add(cur); drawDots(); };
 $('btnNext').onclick=()=>{ if(cur<QS.length-1) show(cur+1); };
