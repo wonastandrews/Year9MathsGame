@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CAS Quick-Fire Trivia</title>
+<style>
+:root{font-family:system-ui,-apple-system,Segoe UI,Arial,sans-serif;color:#eaf1ff;background:#0b1220}
+*{box-sizing:border-box}body{margin:0;min-height:100vh}
+header{background:#13223c;border-bottom:1px solid #2c4164;padding:16px max(20px,calc((100vw - 1450px)/2));display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}
+h1{margin:0;font-size:clamp(22px,2.6vw,34px)}.sub{color:#a8b9d2;margin:4px 0 0}
+.wrap{max-width:1450px;margin:auto;padding:20px}
+.panel{background:#15243c;border:1px solid #304363;border-radius:14px;padding:18px}
+button{border:0;border-radius:9px;padding:11px 16px;background:#4267a3;color:#fff;font-weight:700;cursor:pointer;font-size:15px}
+button:hover:not(:disabled){filter:brightness(1.15)}button:disabled{opacity:.4;cursor:not-allowed}
+.primary{background:#21a875;color:#061b16;font-size:19px;padding:14px 26px}
+.warn{background:#f2b84b;color:#302006}.secondary{background:#283c5a}.danger{background:#a43f52}
+.label{font-size:13px;color:#aabbd5;text-transform:uppercase;letter-spacing:.07em}
+.grid{display:grid;grid-template-columns:1fr 330px;gap:16px}
+.qnum{font-size:15px;color:#f2b84b;font-weight:800;letter-spacing:.06em;text-transform:uppercase}
+.qtext{font-size:clamp(24px,2.7vw,38px);line-height:1.45;margin:14px 0 18px;min-height:150px}
+.timer{font-size:64px;font-weight:900;font-variant-numeric:tabular-nums;color:#21a875;text-align:center}
+.timer.low{color:#f2b84b}.timer.out{color:#ff6b81}
+.bar{height:10px;background:#223655;border-radius:9px;overflow:hidden;margin:6px 0 14px}.bar div{height:100%;background:#21a875;transition:width .25s linear}
+.reveal{display:none;margin-top:14px;background:#10301f;border:1px solid #21a875;border-radius:12px;padding:16px 18px;font-size:22px;line-height:1.6}
+.reveal.show{display:block}.reveal .cas{font-family:Consolas,Menlo,monospace;background:#0b1a12;border-radius:8px;padding:8px 12px;display:inline-block;margin:6px 0;color:#9ff5c9;font-size:20px}
+.reveal .link{color:#c6b3ff;font-size:18px;margin-top:6px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.dots{display:flex;gap:6px;flex-wrap:wrap;margin-top:16px}
+.dots button{width:42px;padding:9px 0;background:#223655}.dots button.cur{background:#f2b84b;color:#302006}.dots button.done{background:#1b5a45}
+.team{display:flex;justify-content:space-between;align-items:center;padding:10px 12px;border-radius:9px;background:#1c2e4b;margin-bottom:8px;cursor:pointer;user-select:none;border:2px solid transparent}
+.team.sel{border-color:#21a875;background:#173d33}.team .s{font-size:24px;font-weight:900;font-variant-numeric:tabular-nums}
+.team .nm{font-weight:700;font-size:17px}
+.hint{color:#a7b9d4;font-size:14px;line-height:1.6}
+.setup{max-width:720px;margin:40px auto;text-align:center}
+.setup input[type=number]{font-size:28px;width:110px;text-align:center;border-radius:9px;border:1px solid #304363;background:#0f1a2d;color:#fff;padding:8px}
+.hide{display:none!important}
+.fr{display:inline-flex;flex-direction:column;vertical-align:middle;text-align:center;margin:0 3px;font-size:.85em}.fr>span:first-child{border-bottom:2px solid currentColor;padding:0 4px}.fr>span:last-child{padding:0 4px}
+.int{font-size:1.5em;vertical-align:middle}
+.qtext i,.reveal i{font-family:"Times New Roman",serif;font-size:1.08em}
+.rank{font-size:26px;line-height:1.9}
+@media(max-width:900px){.grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header>
+  <div><h1>CAS Quick-Fire Trivia</h1><p class="sub">Grab a TI-Nspire CAS (handheld, software or app). One answer per table.</p></div>
+  <div class="row"><button class="secondary" id="btnUndo" disabled>Undo last award</button><button class="danger" id="btnEnd">End game</button></div>
+</header>
+
+<div class="wrap">
+  <div id="setup" class="setup panel">
+    <h2 style="margin-top:0">How many tables are playing?</h2>
+    <p><input type="number" id="nTeams" min="2" max="12" value="6"></p>
+    <p class="hint">Each question has a countdown. When time is up, show the answer, tap every table that got it right, then press Award.<br>Correct answer = 10 points. First table to show a correct screen can get a 5 point bonus.</p>
+    <p><label class="hint">Seconds per question <input type="number" id="secs" min="15" max="180" value="60" style="font-size:18px;width:80px"></label></p>
+    <button class="primary" id="btnStart">Start</button>
+  </div>
+
+  <div id="game" class="grid hide">
+    <div class="panel">
+      <div class="qnum" id="qnum"></div>
+      <div class="qtext" id="qtext"></div>
+      <div class="timer" id="timer">60</div>
+      <div class="bar"><div id="barFill" style="width:100%"></div></div>
+      <div class="row">
+        <button class="primary" id="btnGo">Start timer</button>
+        <button class="secondary" id="btnPause">Pause</button>
+        <button id="btnShow">Show answer</button>
+        <button class="secondary" id="btnPrev">Previous</button>
+        <button class="secondary" id="btnNext">Next question</button>
+      </div>
+      <div class="reveal" id="reveal"></div>
+      <div class="dots" id="dots"></div>
+    </div>
+    <div class="panel">
+      <div class="label">Tables (double-click to rename)</div>
+      <p class="hint" style="margin:6px 0 10px">Tap a table to mark it correct.</p>
+      <div id="teams"></div>
+      <div class="row" style="margin-top:10px">
+        <button class="primary" id="btnAward" style="font-size:16px;padding:11px 18px">Award +10</button>
+        <button class="warn" id="btnBonus">+5 bonus</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="final" class="panel hide" style="max-width:760px;margin:30px auto;text-align:center">
+    <h2>Game over: final ranking</h2><div class="rank" id="rank"></div>
+    <p class="hint">Every one of these answers came from a calculator. The interesting question is: what did <b>you</b> have to understand to ask it the right thing?</p>
+    <button class="secondary" id="btnBack">Back to game</button> <button class="primary" id="btnNew">New game</button>
+  </div>
+</div>
+
+<script>
+const F=(a,b)=>`<span class="fr"><span>${a}</span><span>${b}</span></span>`;
+const QS = [
+ {q:"Solve <i>x</i>² = <i>x</i> + 1. Give the <b>positive</b> solution exactly.",
+  a:"<i>x</i> = "+F("1 + √5","2")+" ≈ 1.618",
+  cas:"solve(x^2=x+1,x)",
+  link:"This is the golden ratio φ. Our first rich task investigates it."},
+ {q:"The Fibonacci numbers <i>F</i><sub>30</sub> = 832 040 and <i>F</i><sub>31</sub> = 1 346 269.<br>Find "+F("<i>F</i><sub>31</sub>","<i>F</i><sub>30</sub>")+" correct to 6 decimal places.",
+  a:"1.618034",
+  cas:"1346269/832040, then ctrl enter for a decimal",
+  link:"Same number as Question 1. Why should a ratio of whole numbers approach an irrational number?"},
+ {q:"How many digits does 2<sup>2026</sup> have?",
+  a:"610 digits",
+  cas:"floor(2026·log(2,10))+1",
+  link:"CAS can show all 610 digits. The thinking is knowing why log<sub>10</sub> counts digits."},
+ {q:"Next year is 2027. Use <b>factor</b> on 2026 and on 2027. What is special about 2027?",
+  a:"2026 = 2 × 1013, and 2027 is <b>prime</b>",
+  cas:"factor(2026)   factor(2027)",
+  link:"A good lesson hook: what is the next prime year after 2027?"},
+ {q:"Find the exact value of the infinite sum &nbsp;"+F("1","1²")+" + "+F("1","2²")+" + "+F("1","3²")+" + "+F("1","4²")+" + ...",
+  a:F("π²","6"),
+  cas:"Σ(1/k^2,k,1,∞)",
+  link:"The Basel problem. Why does π, a circle number, appear in a sum of squares?"},
+ {q:"Find the exact value of &nbsp;<span class=\"int\">∫</span><sub>0</sub><sup>1</sup> "+F("4","1 + <i>x</i>²")+" <i>dx</i>.",
+  a:"π",
+  cas:"∫(4/(1+x^2),x,0,1)",
+  link:"Another road to π. Our third rich task asks students to compare roads."},
+ {q:"The fraction "+F("355","113")+" is famous. For how many <b>decimal places</b> does it agree with π?",
+  a:"6 decimal places (3.141592...)",
+  cas:"355/113 and π, both with ctrl enter",
+  link:"Zu Chongzhi found this in the 5th century, without a calculator."},
+ {q:"In a Sierpinski triangle, the shaded area after <i>n</i> stages is ("+F("3","4")+")<sup><i>n</i></sup> of the original.<br>At which stage is <b>less than 1%</b> left for the first time?",
+  a:"Stage 17 (solve gives <i>n</i> ≈ 16.008)",
+  cas:"solve((3/4)^n=0.01,n)",
+  link:"Area heads to 0. Wait until you see what the perimeter does."},
+ {q:"In a room of <i>n</i> people, Pr(at least two share a birthday) = 1 − "+F("<sup>365</sup><i>P</i><sub><i>n</i></sub>","365<sup><i>n</i></sup>")+"<br>What is the <b>smallest</b> <i>n</i> for which this is more than 0.5?",
+  a:"<i>n</i> = 23 (probability ≈ 0.507)",
+  cas:"f(n):=1-nPr(365,n)/365^n, then a table of f(n)",
+  link:"How many people are in this room right now?"},
+ {q:"Tattslotto: 6 numbers are drawn from 45. How many different tickets are possible?",
+  a:"<sup>45</sup><i>C</i><sub>6</sub> = 8 145 060",
+  cas:"nCr(45,6)",
+  link:"One ticket each week: about 157 000 years to buy every combination once."}
+];
+
+let teams=[], cur=0, secs=60, left=60, tick=null, history=[], done=new Set();
+const $=id=>document.getElementById(id);
+function tex(el){ if(window.renderMathInElement) renderMathInElement(el,{delimiters:[{left:'$',right:'$',display:false}],throwOnError:false}); }
+
+function drawTeams(){
+  const box=$('teams'); box.innerHTML='';
+  teams.forEach((t,i)=>{
+    const d=document.createElement('div'); d.className='team'+(t.sel?' sel':'');
+    d.innerHTML=`<span class="nm">${t.name}</span><span class="s">${t.score}</span>`;
+    d.addEventListener('click',()=>{t.sel=!t.sel; drawTeams();});
+    d.addEventListener('dblclick',()=>{const v=prompt('Table name',t.name); if(v){t.name=v;} t.sel=false; drawTeams();});
+    box.appendChild(d);
+  });
+  $('btnUndo').disabled=history.length===0;
+}
+function drawDots(){
+  const box=$('dots'); box.innerHTML='';
+  QS.forEach((_,i)=>{const b=document.createElement('button');b.textContent=i+1;
+    if(done.has(i)) b.className='done'; if(i===cur) b.className='cur';
+    b.onclick=()=>show(i); box.appendChild(b);});
+}
+function setTimer(){
+  const t=$('timer'); t.textContent=left;
+  t.className='timer'+(left===0?' out':left<=10?' low':'');
+  $('barFill').style.width=(100*left/secs)+'%';
+}
+function stop(){ clearInterval(tick); tick=null; }
+function show(i){
+  stop(); cur=i; left=secs; setTimer();
+  $('qnum').textContent=`Question ${i+1} of ${QS.length}`;
+  const q=$('qtext'); q.innerHTML=QS[i].q; tex(q);
+  const r=$('reveal'); r.className='reveal';
+  r.innerHTML=`<div><b>Answer:</b> ${QS[i].a}</div><div class="cas">${QS[i].cas}</div><div class="link">${QS[i].link}</div>`;
+  tex(r); teams.forEach(t=>t.sel=false); drawTeams(); drawDots();
+}
+$('btnStart').onclick=()=>{
+  const n=Math.max(2,Math.min(12,parseInt($('nTeams').value)||6));
+  secs=Math.max(15,Math.min(180,parseInt($('secs').value)||60));
+  teams=Array.from({length:n},(_,i)=>({name:'Table '+(i+1),score:0,sel:false}));
+  $('setup').classList.add('hide'); $('game').classList.remove('hide'); show(0);
+};
+$('btnGo').onclick=()=>{ if(tick) return; if(left===0) left=secs;
+  tick=setInterval(()=>{ left--; setTimer(); if(left<=0){ stop(); } },1000); };
+$('btnPause').onclick=stop;
+$('btnShow').onclick=()=>{ stop(); $('reveal').classList.add('show'); done.add(cur); drawDots(); };
+$('btnNext').onclick=()=>{ if(cur<QS.length-1) show(cur+1); };
+$('btnPrev').onclick=()=>{ if(cur>0) show(cur-1); };
+function award(p){
+  const who=teams.map((t,i)=>t.sel?i:-1).filter(i=>i>=0); if(!who.length) return;
+  who.forEach(i=>teams[i].score+=p); history.push({who,p});
+  teams.forEach(t=>t.sel=false); drawTeams();
+}
+$('btnAward').onclick=()=>award(10);
+$('btnBonus').onclick=()=>award(5);
+$('btnUndo').onclick=()=>{ const h=history.pop(); if(!h) return; h.who.forEach(i=>teams[i].score-=h.p); drawTeams(); };
+$('btnEnd').onclick=()=>{ if(!teams.length) return; stop();
+  const s=[...teams].sort((a,b)=>b.score-a.score); const medal=['🥇','🥈','🥉'];
+  $('rank').innerHTML=s.map((t,i)=>`${medal[i]||(i+1)+'.'} ${t.name}: <b>${t.score}</b>`).join('<br>');
+  $('game').classList.add('hide'); $('final').classList.remove('hide'); };
+$('btnNew').onclick=()=>{ stop(); teams=[]; history=[]; done=new Set(); cur=0; $('final').classList.add('hide'); $('game').classList.add('hide'); $('setup').classList.remove('hide'); drawTeams(); };
+$('btnBack').onclick=()=>{ $('final').classList.add('hide'); $('game').classList.remove('hide'); };
+document.addEventListener('keydown',e=>{ if(e.target.tagName==='INPUT') return;
+  if(e.key===' '){e.preventDefault(); tick?stop():$('btnGo').click();}
+  if(e.key==='ArrowRight') $('btnNext').click(); if(e.key==='ArrowLeft') $('btnPrev').click();
+  if(e.key==='a'||e.key==='A') $('btnShow').click(); });
+</script>
+</body>
+</html>
